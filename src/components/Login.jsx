@@ -1,34 +1,61 @@
 import { useState } from 'react';
+import { login } from '../api/auth';
 
 function Login({ onSwitch, onLogin }) {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
-    const [savedEmails, setSavedEmails] = useState([]);
+    const [loading, setLoading] = useState(false);
 
-    const handleSubmit = () => {
+    const handleSubmit = async () => {
         setError('');
-
         if (!email || !password) {
             setError('Zəhmət olmasa bütün xanaları doldurun');
             return;
         }
 
-        const users = JSON.parse(localStorage.getItem('users') || '[]');
-        const user = users.find(u => u.email === email && u.password === password);
+        setLoading(true);
+        console.log(' Login attempt:', { email, password: '***' });
 
-        if (user) {
-            onLogin(user);
-        } else {
-            setError('Email və ya parol səhvdir');
+        try {
+            const res = await login(email, password);
+            console.log(' Full response object:', res);
+            console.log(' Response keys:', Object.keys(res));
+            console.log(' accessToken:', res.accessToken);
+            console.log(' refreshToken:', res.refreshToken);
+            console.log(' user:', res.user);
+
+            if (!res.accessToken || !res.user) {
+                console.error(' Invalid response format:', res);
+                setError('API cavab formatı səhvdir');
+                return;
+            }
+
+            localStorage.setItem('accessToken', res.accessToken);
+            localStorage.setItem('refreshToken', res.refreshToken);
+            localStorage.setItem('user', JSON.stringify(res.user));
+
+            onLogin(res.user);
+        } catch (err) {
+            console.error(' Full error object:', err);
+            console.error(' Error response:', err.response);
+            console.error(' Error status:', err.response?.status);
+            console.error(' Error data:', err.response?.data);
+
+            const status = err.response?.status;
+            const message = err.response?.data?.message;
+
+            if (status === 401) {
+                setError('Email və ya parol səhvdir');
+            } else if (status === 400) {
+                setError(message || 'Sorğu səhvdir');
+            } else {
+                setError(message || 'Xəta baş verdi');
+            }
+        } finally {
+            setLoading(false);
         }
     };
-
-    const handleEmailFocus = () => {
-        const users = JSON.parse(localStorage.getItem('users') || '[]');
-        setSavedEmails(users.map(u => u.email));
-    };
-
 
     return (
         <div className="bg-white rounded-lg shadow-lg p-8 w-full max-w-md">
@@ -42,45 +69,37 @@ function Login({ onSwitch, onLogin }) {
 
             <div className="space-y-4">
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Email
-                    </label>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Email</label>
                     <input
                         type="email"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        onFocus={handleEmailFocus}
                         onKeyPress={(e) => e.key === 'Enter' && handleSubmit()}
-                        list="saved-emails"
-                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        disabled={loading}
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-100"
                         placeholder="email@example.com"
                     />
-                    <datalist id="saved-emails">
-                        {savedEmails.map((e, i) => (
-                            <option key={i} value={e} />
-                        ))}
-                    </datalist>
                 </div>
 
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Parol
-                    </label>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Parol</label>
                     <input
                         type="password"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         onKeyPress={(e) => e.key === 'Enter' && handleSubmit()}
-                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        disabled={loading}
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-100"
                         placeholder="••••••••"
                     />
                 </div>
 
                 <button
                     onClick={handleSubmit}
-                    className="w-full bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 transition"
+                    disabled={loading}
+                    className="w-full bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 transition disabled:bg-blue-400"
                 >
-                    Daxil ol
+                    {loading ? 'Gözləyin...' : 'Daxil ol'}
                 </button>
             </div>
 
@@ -96,4 +115,5 @@ function Login({ onSwitch, onLogin }) {
         </div>
     );
 }
+
 export default Login;

@@ -3,10 +3,12 @@ import './App.scss'
 import HomePage from './components/HomePage';
 import Login from './components/Login';
 import Register from './components/Register';
+import { getStoredUser } from './api/auth';
 
 function App() {
+
   const [isLogin, setIsLogin] = useState(true);
-  const [currentUser, setCurrentUser] = useState(null);
+  const [currentUser, setCurrentUser] = useState(getStoredUser());
   const handleLogin = (user) => {
     setCurrentUser(user);
   };
